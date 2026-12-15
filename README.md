@@ -1,0 +1,32 @@
+# StockSense
+
+Inventory API that records every stock movement and never lets stock go below zero.
+
+**Status: in progress.** Planned next: demand forecasting, reorder suggestions and an AI assistant.
+
+## Run it
+```
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
+```
+Open http://127.0.0.1:8000/docs to try the API. Run the tests with `python -m pytest`.
+
+It uses SQLite by default. To use PostgreSQL, run `docker compose up -d` and set:
+```
+DATABASE_URL=postgresql+psycopg://stock:stock@localhost:5432/stocksense
+```
+
+## Endpoints
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/products` | Add a product |
+| GET | `/products` | List products with current stock |
+| POST | `/products/{id}/movements` | Record inward or outward stock |
+| GET | `/products/{id}/movements` | Full movement history |
+
+## Design choices
+- **Movement history is never edited**, so every stock number can be explained.
+- **The product row is locked during a change** (PostgreSQL), so two buyers cannot take the last item.
+- **The database also refuses negative stock**, in case the code has a bug.
+
+Starter code was written with help from Claude (AI).
