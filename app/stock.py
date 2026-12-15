@@ -1,4 +1,4 @@
-"""Stock rules. THIS IS THE FILE YOU WRITE."""
+"""Stock rules: every change is checked and recorded."""
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,10 +14,7 @@ class NotEnoughStock(Exception):
 
 
 def record_movement(db: Session, product_id: int, kind: str, quantity: int) -> Product:
-    """Add stock ("inward") or remove stock ("outward"), and save the history.
-
-    Step 1 is done for you. Write steps 2 to 5.
-    """
+    """Add stock ("inward") or remove stock ("outward"), and save the history."""
     # Step 1: get the product and LOCK its row, so two requests cannot
     # change the same product at the same moment (PostgreSQL only).
     product = db.scalar(select(Product).where(Product.id == product_id).with_for_update())
