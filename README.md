@@ -16,6 +16,15 @@ It uses SQLite by default. To use PostgreSQL, run `docker compose up -d` and set
 DATABASE_URL=postgresql+psycopg://stock:stock@localhost:5432/stocksense
 ```
 
+## Sales analysis
+Download `train.csv` from Kaggle's [Store Item Demand Forecasting](https://www.kaggle.com/competitions/demand-forecasting-kernels-only/data)
+into this folder, then run:
+```
+python load_sales.py
+python run_sql.py
+```
+It loads store 1, items 1 to 10. The questions and queries are in `sql/analysis.sql`.
+
 ## Endpoints
 | Method | Path | Purpose |
 |---|---|---|
