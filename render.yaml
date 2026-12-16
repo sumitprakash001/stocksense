@@ -8,3 +8,5 @@ services:
     envVars:
       - key: DEMO
         value: "1"
+      - key: GROQ_API_KEY
+        sync: false   # Render asks for this value, so the key is never stored in the code

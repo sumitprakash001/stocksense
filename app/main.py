@@ -11,11 +11,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .assistant import AssistantError, answer_question
 from .database import Base, SessionLocal, engine, get_db
 from .demo import DEMO, fill_demo, view_only
 from .forecast import NotEnoughHistory, forecast, product_sales, shop_sales
 from .models import Product, StockMovement
-from .reorder import suggest
+from .reorder import reorder_list
 from .stock import NotEnoughStock, ProductNotFound, record_movement
 
 
@@ -132,20 +133,21 @@ class ReorderOut(BaseModel):
 @app.get("/reorder", response_model=ReorderOut)
 def get_reorder(db: Session = Depends(get_db)):
     """What to order for the next 4 weeks. Products that run out soonest come first."""
-    shop = shop_sales(db)
-    suggestions, skipped = [], []
-    for product in db.scalars(select(Product).order_by(Product.id)):
-        sales = product_sales(db, product.id)
-        try:
-            if not sales:
-                raise NotEnoughHistory("No sales recorded")
-            daily = forecast(sales, shop, max(sales) + timedelta(days=1))
-        except NotEnoughHistory:
-            skipped.append(product.name)
-            continue
-        suggestions.append(suggest(product.id, product.name, product.on_hand, daily))
-    suggestions.sort(key=lambda s: (s.days_left, -s.order))
+    suggestions, skipped = reorder_list(db)
     return ReorderOut(suggestions=suggestions, skipped=skipped)
+
+
+class QuestionIn(BaseModel):
+    question: str = Field(min_length=3, max_length=300)
+
+
+@app.post("/ask")
+def ask(body: QuestionIn, db: Session = Depends(get_db)):
+    """Answer a question in plain English. It can read the data but never change it."""
+    try:
+        return answer_question(db, body.question)
+    except AssistantError as error:
+        raise HTTPException(error.status, str(error))
 
 
 @app.get("/config", include_in_schema=False)

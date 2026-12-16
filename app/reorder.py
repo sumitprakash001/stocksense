@@ -1,6 +1,13 @@
 """Reorder suggestions: what to order, how much, and why."""
 from dataclasses import dataclass
+from datetime import timedelta
 from math import ceil
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .forecast import NotEnoughHistory, forecast, product_sales, shop_sales
+from .models import Product
 
 SAFETY = 0.10        # keep 10% extra, because no forecast is perfect
 DELIVERY_DAYS = 7    # assume a new order takes a week to arrive
@@ -50,3 +57,21 @@ def suggest(product_id: int, name: str, on_hand: int, daily: list[float]) -> Sug
         if urgent:
             reason += f" It may run out before a new order arrives ({DELIVERY_DAYS} days)."
     return Suggestion(product_id, name, on_hand, round(expected), days, order, urgent, reason)
+
+
+def reorder_list(db: Session) -> tuple[list[Suggestion], list[str]]:
+    """Suggestions for every product, soonest to run out first, plus the names we could not forecast."""
+    shop = shop_sales(db)
+    suggestions, skipped = [], []
+    for product in db.scalars(select(Product).order_by(Product.id)):
+        sales = product_sales(db, product.id)
+        try:
+            if not sales:
+                raise NotEnoughHistory("No sales recorded")
+            daily = forecast(sales, shop, max(sales) + timedelta(days=1))
+        except NotEnoughHistory:
+            skipped.append(product.name)
+            continue
+        suggestions.append(suggest(product.id, product.name, product.on_hand, daily))
+    suggestions.sort(key=lambda s: (s.days_left, -s.order))
+    return suggestions, skipped

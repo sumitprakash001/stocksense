@@ -2,7 +2,7 @@
 
 Inventory API that records every stock movement and never lets stock go below zero.
 
-**Status: in progress.** Planned next: an AI assistant and a live demo.
+**Status: in progress.** Planned next: a live demo.
 
 ## Run it
 ```
@@ -27,7 +27,9 @@ It loads store 1, items 1 to 10. The questions and queries are in `sql/analysis.
 
 ## Forecast
 The forecast takes the same 4 weeks from each of the last 3 years, scales each one to today's sales level
+
 using shop-wide growth over the last 8 weeks, and averages them.
+
 `python evaluate.py` tests it on 13 separate 4-week periods against a simple guess (last year, unchanged).
 Each test forecast only uses sales from before its start date.
 
@@ -39,6 +41,17 @@ compared with 4.3% for the simple guess. That is 28% lower.
 Products that will run out soonest come first. It assumes a new order takes 7 days to arrive.
 
 The Kaggle data has sales but no stock levels, so `python add_demo_stock.py` adds **made-up** stock to try it with.
+
+## AI assistant
+Ask a question like "What should I order today?" on the dashboard. It uses a model on [Groq](https://console.groq.com).
+- The AI cannot reach the database. It can only request three read-only functions.
+- Every answer shows the data it used, and warns about numbers that are not in that data.
+- `python evaluate_ai.py` asks 15 questions and checks the answers against the database.
+
+**Result:** 15 out of 15 test questions answered correctly. An earlier run found that the AI missed
+monthly sales because one function was poorly described. That was fixed before this run.
+
+To turn it on, create a file named `.env` containing `GROQ_API_KEY=your_key`. Git ignores this file.
 
 ## Public demo
 Setting `DEMO=1` starts a view-only copy with **made-up** sales and stock, so nobody can change the data and the
@@ -53,6 +66,7 @@ Kaggle file is not shared. `render.yaml` holds the settings for hosting it on Re
 | GET | `/products/{id}/movements` | Full movement history |
 | GET | `/products/{id}/forecast` | Expected sales for the next 4 weeks |
 | GET | `/reorder` | What to order, how much and why |
+| POST | `/ask` | Ask a question in plain English |
 
 ## Design choices
 - **Movement history is never edited**, so every stock number can be explained.
