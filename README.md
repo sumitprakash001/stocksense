@@ -4,6 +4,8 @@ Inventory API that records every stock movement and never lets stock go below ze
 
 **Status: in progress.** Planned next: a live demo.
 
+![StockSense dashboard, showing demo data](dashboard.png)
+
 ## Run it
 ```
 python -m pip install -r requirements.txt
