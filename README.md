@@ -40,6 +40,10 @@ Products that will run out soonest come first. It assumes a new order takes 7 da
 
 The Kaggle data has sales but no stock levels, so `python add_demo_stock.py` adds **made-up** stock to try it with.
 
+## Public demo
+Setting `DEMO=1` starts a view-only copy with **made-up** sales and stock, so nobody can change the data and the
+Kaggle file is not shared. `render.yaml` holds the settings for hosting it on Render.
+
 ## Endpoints
 | Method | Path | Purpose |
 |---|---|---|

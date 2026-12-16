@@ -32,6 +32,7 @@ form { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; padding-top:14px;
 select, input, form button { font:inherit; padding:7px 10px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--ink) }
 input { width:110px } form button { background:#1f6fc9; color:#fff; border-color:#1f6fc9; cursor:pointer }
 form[hidden] { display:none }
+#demo { margin-top:14px; padding:9px 12px; border:1px solid var(--line); border-radius:6px; background:var(--pick); color:var(--ink) } #demo a { color:var(--blue) }
 #message { width:100%; min-height:22px }
 @media (max-width:820px) { .grid { grid-template-columns:1fr } }
 @media (max-width:480px) { .cards { grid-template-columns:1fr } }
@@ -41,6 +42,7 @@ form[hidden] { display:none }
 <main>
   <h1>StockSense</h1>
   <p>What to order for the next 4 weeks, based on the sales forecast</p>
+  <p id="demo" hidden>Public demo with made-up sales and stock. View only. <a href="https://github.com/sumitprakash001/stocksense">See the code on GitHub</a></p>
   <div class="cards">
     <div class="card"><p>Products</p><b id="count">–</b></div>
     <div class="card"><p>Order now</p><b id="urgent">–</b></div>
@@ -70,7 +72,7 @@ form[hidden] { display:none }
 <script>
 const $ = id => document.getElementById(id);
 const number = n => n.toLocaleString("en-US");
-let items = [], picked = null;
+let items = [], picked = null, demo = false;
 
 
 function statusOf(item) {
@@ -149,11 +151,13 @@ async function pick(id) {
 }
 
 async function load() {
+  demo = (await api("/config")).demo;
+  $("demo").hidden = !demo;
   const data = await api("/reorder");
   items = data.suggestions;
   $("skipped").textContent = data.skipped.length ? `Not enough sales history: ${data.skipped.join(", ")}` : "";
   if (!items.some(i => i.product_id === picked)) picked = items.length ? items[0].product_id : null;
-  $("move").hidden = picked === null;
+  $("move").hidden = demo || picked === null;
   drawTable();
   if (picked === null) $("reason").textContent = "No sales yet. Run python load_sales.py first.";
   else await pick(picked);

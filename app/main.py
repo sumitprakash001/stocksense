@@ -11,7 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .database import Base, engine, get_db
+from .database import Base, SessionLocal, engine, get_db
+from .demo import DEMO, fill_demo, view_only
 from .forecast import NotEnoughHistory, forecast, product_sales, shop_sales
 from .models import Product, StockMovement
 from .reorder import suggest
@@ -21,6 +22,9 @@ from .stock import NotEnoughStock, ProductNotFound, record_movement
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
+    if DEMO:
+        with SessionLocal() as db:
+            fill_demo(db)
     yield
 
 
@@ -49,7 +53,7 @@ class MovementOut(MovementIn):
     created_at: datetime
 
 
-@app.post("/products", response_model=ProductOut, status_code=201)
+@app.post("/products", response_model=ProductOut, status_code=201, dependencies=[Depends(view_only)])
 def create_product(body: ProductIn, db: Session = Depends(get_db)):
     product = Product(**body.model_dump(), on_hand=0)
     db.add(product)
@@ -66,7 +70,7 @@ def list_products(db: Session = Depends(get_db)):
     return db.scalars(select(Product).order_by(Product.id)).all()
 
 
-@app.post("/products/{product_id}/movements", response_model=ProductOut)
+@app.post("/products/{product_id}/movements", response_model=ProductOut, dependencies=[Depends(view_only)])
 def move_stock(product_id: int, body: MovementIn, db: Session = Depends(get_db)):
     try:
         return record_movement(db, product_id, body.kind, body.quantity)
@@ -142,6 +146,11 @@ def get_reorder(db: Session = Depends(get_db)):
         suggestions.append(suggest(product.id, product.name, product.on_hand, daily))
     suggestions.sort(key=lambda s: (s.days_left, -s.order))
     return ReorderOut(suggestions=suggestions, skipped=skipped)
+
+
+@app.get("/config", include_in_schema=False)
+def config():
+    return {"demo": DEMO}
 
 
 @app.get("/", include_in_schema=False)
