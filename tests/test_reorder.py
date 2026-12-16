@@ -53,3 +53,8 @@ def test_reorder_endpoint():
         app.dependency_overrides.clear()
     assert [(s["name"], s["order"], s["urgent"]) for s in body["suggestions"]] == [("Low", 293, True), ("Plenty", 0, False)]
     assert body["skipped"] == ["New"]
+
+
+def test_dashboard_page_opens():
+    response = TestClient(app).get("/")
+    assert response.status_code == 200 and "StockSense" in response.text

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockSense</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='8' width='4' height='7' fill='%23257de0'/%3E%3Crect x='6' y='4' width='4' height='11' fill='%23257de0'/%3E%3Crect x='11' y='1' width='4' height='14' fill='%23257de0'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: light; --bg:#f5f6f8; --card:#fff; --ink:#191919; --muted:#5f6570; --line:#e1e4e9; --blue:#257de0; --red:#c62828; --amber:#8a5a00; --green:#1d7a3c; --pick:#eaf2fc }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg:#121417; --card:#1b1e23; --ink:#eceef1; --muted:#a2a9b4; --line:#30353d; --blue:#4a98ec; --red:#ff8a80; --amber:#f0b95a; --green:#74cf92; --pick:#22303f } }
+* { box-sizing: border-box }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, sans-serif }
+main { max-width:1120px; margin:auto; padding:28px 20px }
+h1 { font-size:26px; margin:0 } h2 { font-size:17px; margin:0 0 4px }
+p { margin:0; color:var(--muted) }
+.cards { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:20px 0 14px }
+.grid { display:grid; grid-template-columns:3fr 2fr; gap:14px; align-items:start }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; min-width:0 }
+.cards b { display:block; font-size:28px }
+.scroll { overflow-x:auto }
+table { width:100%; border-collapse:collapse; margin-top:8px }
+th, td { text-align:right; padding:9px 8px; border-bottom:1px solid var(--line); white-space:nowrap }
+th { font-size:13px; color:var(--muted); font-weight:600 }
+th:first-child, td:first-child, th:last-child, td:last-child { text-align:left }
+td { font-variant-numeric:tabular-nums }
+tr.picked { background:var(--pick) }
+td button { all:unset; cursor:pointer; color:var(--blue); font-weight:600 }
+button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; border-radius:3px }
+.now { color:var(--red); font-weight:600 } .soon { color:var(--amber); font-weight:600 } .ok { color:var(--green) }
+svg { display:block; width:100%; height:auto; margin:12px 0 4px } svg text { fill:var(--muted); font-size:12px }
+form { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; padding-top:14px; border-top:1px solid var(--line) }
+select, input, form button { font:inherit; padding:7px 10px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--ink) }
+input { width:110px } form button { background:#1f6fc9; color:#fff; border-color:#1f6fc9; cursor:pointer }
+form[hidden] { display:none }
+#message { width:100%; min-height:22px }
+@media (max-width:820px) { .grid { grid-template-columns:1fr } }
+@media (max-width:480px) { .cards { grid-template-columns:1fr } }
+</style>
+</head>
+<body>
+<main>
+  <h1>StockSense</h1>
+  <p>What to order for the next 4 weeks, based on the sales forecast</p>
+  <div class="cards">
+    <div class="card"><p>Products</p><b id="count">–</b></div>
+    <div class="card"><p>Order now</p><b id="urgent">–</b></div>
+    <div class="card"><p>Units to order</p><b id="units">–</b></div>
+  </div>
+  <div class="grid">
+    <section class="card">
+      <h2>Reorder list</h2><p>Products that run out soonest come first. Click a name for its forecast.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Product</th><th>In stock</th><th>Expected sales</th><th>Lasts</th><th>Order</th><th>Status</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p id="skipped"></p>
+    </section>
+    <section class="card">
+      <h2 id="title">Forecast</h2><p id="reason">Loading…</p>
+      <div id="chart"></div>
+      <form id="move">
+        <select id="kind" aria-label="Type of change"><option value="inward">Add stock</option><option value="outward">Remove stock</option></select>
+        <input id="quantity" type="number" min="1" max="1000000" step="1" value="100" required aria-label="Quantity">
+        <button>Save</button>
+        <p id="message" role="status"></p>
+      </form>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const number = n => n.toLocaleString("en-US");
+let items = [], picked = null;
+
+
+function statusOf(item) {
+  if (item.urgent) return "now";
+  if (item.order > 0) return "soon";
+  return "ok";
+}
+const LABELS = { now: "⚠ Order now", soon: "● Order soon", ok: "✓ Enough"};
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const body = await response.json();
+  if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Please check the quantity");
+  return body;
+}
+
+function drawTable() {
+  $("count").textContent = items.length;
+  $("urgent").textContent = items.filter(i => i.urgent).length;
+  $("units").textContent = number(items.reduce((sum, i) => sum + i.order, 0));
+  $("rows").replaceChildren(...items.map(item => {
+    const row = document.createElement("tr");
+    row.className = item.product_id === picked ? "picked" : "";
+    const lasts = item.days_left >= 28 ? "28+ days" : item.days_left + " days";
+    const status = statusOf(item);
+    [null, number(item.on_hand), number(item.expected_sales), lasts, number(item.order), LABELS[status]].forEach((text, i) => {
+      const cell = row.insertCell();
+      if (i === 0) {
+        const button = document.createElement("button");
+        button.textContent = item.name;
+        button.onclick = () => pick(item.product_id).catch(showError);
+        cell.append(button);
+      } else cell.textContent = text;
+      if (i === 5) cell.className = status;
+    });
+    return row;
+  }));
+}
+
+// Bar chart: one bar for each of the next 28 days
+function drawChart(data, item) {
+  const W = 420, H = 210, left = 34, bottom = 24, top = 22;
+  const max = Math.max(...data.daily, 1), step = (W - left) / data.daily.length;
+  const make = (tag, attributes, text) => {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const key in attributes) el.setAttribute(key, attributes[key]);
+    if (text !== undefined) el.textContent = text;
+    return el;
+  };
+  const svg = make("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Forecast for ${item.name}: about ${data.total} units in 28 days` });
+  const y = units => H - bottom - units / max * (H - bottom - top);
+  const day = n => new Date(Date.parse(data.start) + n * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  svg.append(make("text", { x: left - 6, y: y(max) + 4, "text-anchor": "end" }, Math.round(max)), make("text", { x: left - 6, y: y(0), "text-anchor": "end" }, 0));
+  data.daily.forEach((units, n) => {
+    const bar = make("rect", { x: left + n * step + 1, y: y(units), width: step - 2, height: y(0) - y(units), rx: 2, fill: "var(--blue)", opacity: n < item.days_left ? 1 : .35 });
+    bar.append(make("title", {}, `${day(n)}: about ${Math.round(units)} units`));
+    svg.append(bar);
+  });
+  [0, 14, 27].forEach(n => svg.append(make("text", { x: left + (n + .5) * step, y: H - 6, "text-anchor": n === 0 ? "start" : n === 27 ? "end" : "middle" }, day(n))));
+  if (item.days_left < 28) {
+    const x = left + item.days_left * step, right = item.days_left < 18;
+    svg.append(make("line", { x1: x, x2: x, y1: 6, y2: y(0), stroke: "var(--red)", "stroke-width": 2 }),
+               make("text", { x: x + (right ? 6 : -6), y: 14, "text-anchor": right ? "start" : "end" }, "Stock runs out"));
+  }
+  $("chart").replaceChildren(svg);
+}
+
+async function pick(id) {
+  picked = id;
+  drawTable();
+  const item = items.find(i => i.product_id === id);
+  $("title").textContent = `${item.name}: next 28 days`;
+  $("reason").textContent = item.reason;
+  const data = await api(`/products/${id}/forecast`);
+  if (picked === id) drawChart(data, item);  // ignore a slow answer for a product no longer picked
+}
+
+async function load() {
+  const data = await api("/reorder");
+  items = data.suggestions;
+  $("skipped").textContent = data.skipped.length ? `Not enough sales history: ${data.skipped.join(", ")}` : "";
+  if (!items.some(i => i.product_id === picked)) picked = items.length ? items[0].product_id : null;
+  $("move").hidden = picked === null;
+  drawTable();
+  if (picked === null) $("reason").textContent = "No sales yet. Run python load_sales.py first.";
+  else await pick(picked);
+}
+
+const showError = error => { $("message").textContent = error.message; };
+
+$("move").onsubmit = async event => {
+  event.preventDefault();
+  const kind = $("kind").value, quantity = Number($("quantity").value), button = event.submitter;
+  button.disabled = true;  // stops a double click saving twice
+  try {
+    await api(`/products/${picked}/movements`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, quantity }) });
+    $("message").textContent = `Saved: ${kind === "inward" ? "added" : "removed"} ${number(quantity)}`;
+    await load();
+  } catch (error) { showError(error); } finally { button.disabled = false; }
+};
+
+load().catch(error => { $("reason").textContent = `Could not load the data: ${error.message}`; });
+</script>
+</body>
+</html>

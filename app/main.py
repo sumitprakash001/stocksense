@@ -1,9 +1,11 @@
 """API endpoints. Run with: python -m uvicorn app.main:app --reload"""
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -140,3 +142,8 @@ def get_reorder(db: Session = Depends(get_db)):
         suggestions.append(suggest(product.id, product.name, product.on_hand, daily))
     suggestions.sort(key=lambda s: (s.days_left, -s.order))
     return ReorderOut(suggestions=suggestions, skipped=skipped)
+
+
+@app.get("/", include_in_schema=False)
+def dashboard():
+    return FileResponse(Path(__file__).parent / "static" / "index.html")

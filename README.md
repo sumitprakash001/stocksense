@@ -2,14 +2,14 @@
 
 Inventory API that records every stock movement and never lets stock go below zero.
 
-**Status: in progress.** Planned next: an AI assistant and a web page.
+**Status: in progress.** Planned next: an AI assistant and a live demo.
 
 ## Run it
 ```
 python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload
 ```
-Open http://127.0.0.1:8000/docs to try the API. Run the tests with `python -m pytest`.
+Open http://127.0.0.1:8000 for the dashboard, or http://127.0.0.1:8000/docs to try the API. Run the tests with `python -m pytest`.
 
 It uses SQLite by default. To use PostgreSQL, run `docker compose up -d` and set:
 ```
