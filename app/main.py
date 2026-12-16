@@ -1,6 +1,6 @@
 """API endpoints. Run with: python -m uvicorn app.main:app --reload"""
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
+from .forecast import NotEnoughHistory, forecast, product_sales, shop_sales
 from .models import Product, StockMovement
 from .stock import NotEnoughStock, ProductNotFound, record_movement
 
@@ -78,3 +79,27 @@ def list_movements(product_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Product not found")
     return db.scalars(select(StockMovement).where(StockMovement.product_id == product_id)
                       .order_by(StockMovement.id)).all()
+
+
+class ForecastOut(BaseModel):
+    product_id: int
+    start: date
+    total: int
+    daily: list[float]
+
+
+@app.get("/products/{product_id}/forecast", response_model=ForecastOut)
+def get_forecast(product_id: int, db: Session = Depends(get_db)):
+    """Expected sales for the 4 weeks after the last recorded sale."""
+    if db.get(Product, product_id) is None:
+        raise HTTPException(404, "Product not found")
+    sales = product_sales(db, product_id)
+    if not sales:
+        raise HTTPException(409, "No sales recorded for this product")
+    start = max(sales) + timedelta(days=1)
+    try:
+        daily = forecast(sales, shop_sales(db), start)
+    except NotEnoughHistory as error:
+        raise HTTPException(409, str(error))
+    return ForecastOut(product_id=product_id, start=start, total=round(sum(daily)),
+                       daily=[round(d, 1) for d in daily])

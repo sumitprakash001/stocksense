@@ -2,7 +2,7 @@
 
 Inventory API that records every stock movement and never lets stock go below zero.
 
-**Status: in progress.** Planned next: demand forecasting, reorder suggestions and an AI assistant.
+**Status: in progress.** Planned next: reorder suggestions and an AI assistant.
 
 ## Run it
 ```
@@ -25,6 +25,15 @@ python run_sql.py
 ```
 It loads store 1, items 1 to 10. The questions and queries are in `sql/analysis.sql`.
 
+## Forecast
+The forecast takes the same 4 weeks from each of the last 3 years, scales each one to today's sales level
+using shop-wide growth over the last 8 weeks, and averages them.
+`python evaluate.py` tests it on 13 separate 4-week periods against a simple guess (last year, unchanged).
+Each test forecast only uses sales from before its start date.
+
+**Result:** across 130 test forecasts (10 products, 13 periods), the 4-week total error was 3.1%,
+compared with 4.3% for the simple guess. That is 28% lower.
+
 ## Endpoints
 | Method | Path | Purpose |
 |---|---|---|
@@ -32,6 +41,7 @@ It loads store 1, items 1 to 10. The questions and queries are in `sql/analysis.
 | GET | `/products` | List products with current stock |
 | POST | `/products/{id}/movements` | Record inward or outward stock |
 | GET | `/products/{id}/movements` | Full movement history |
+| GET | `/products/{id}/forecast` | Expected sales for the next 4 weeks |
 
 ## Design choices
 - **Movement history is never edited**, so every stock number can be explained.
