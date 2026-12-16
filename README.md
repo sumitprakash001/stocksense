@@ -2,7 +2,7 @@
 
 Inventory API that records every stock movement and never lets stock go below zero.
 
-**Status: in progress.** Planned next: reorder suggestions and an AI assistant.
+**Status: in progress.** Planned next: an AI assistant and a web page.
 
 ## Run it
 ```
@@ -34,6 +34,12 @@ Each test forecast only uses sales from before its start date.
 **Result:** across 130 test forecasts (10 products, 13 periods), the 4-week total error was 3.1%,
 compared with 4.3% for the simple guess. That is 28% lower.
 
+## Reorder suggestions
+`GET /reorder` compares the stock on hand with the 4-week forecast plus 10% extra, and says what to order and why.
+Products that will run out soonest come first. It assumes a new order takes 7 days to arrive.
+
+The Kaggle data has sales but no stock levels, so `python add_demo_stock.py` adds **made-up** stock to try it with.
+
 ## Endpoints
 | Method | Path | Purpose |
 |---|---|---|
@@ -42,6 +48,7 @@ compared with 4.3% for the simple guess. That is 28% lower.
 | POST | `/products/{id}/movements` | Record inward or outward stock |
 | GET | `/products/{id}/movements` | Full movement history |
 | GET | `/products/{id}/forecast` | Expected sales for the next 4 weeks |
+| GET | `/reorder` | What to order, how much and why |
 
 ## Design choices
 - **Movement history is never edited**, so every stock number can be explained.

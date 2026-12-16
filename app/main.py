@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from .database import Base, engine, get_db
 from .forecast import NotEnoughHistory, forecast, product_sales, shop_sales
 from .models import Product, StockMovement
+from .reorder import suggest
 from .stock import NotEnoughStock, ProductNotFound, record_movement
 
 
@@ -103,3 +104,39 @@ def get_forecast(product_id: int, db: Session = Depends(get_db)):
         raise HTTPException(409, str(error))
     return ForecastOut(product_id=product_id, start=start, total=round(sum(daily)),
                        daily=[round(d, 1) for d in daily])
+
+
+class SuggestionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    product_id: int
+    name: str
+    on_hand: int
+    expected_sales: int
+    days_left: int
+    order: int
+    urgent: bool
+    reason: str
+
+
+class ReorderOut(BaseModel):
+    suggestions: list[SuggestionOut]
+    skipped: list[str]  # products without enough sales history to forecast
+
+
+@app.get("/reorder", response_model=ReorderOut)
+def get_reorder(db: Session = Depends(get_db)):
+    """What to order for the next 4 weeks. Products that run out soonest come first."""
+    shop = shop_sales(db)
+    suggestions, skipped = [], []
+    for product in db.scalars(select(Product).order_by(Product.id)):
+        sales = product_sales(db, product.id)
+        try:
+            if not sales:
+                raise NotEnoughHistory("No sales recorded")
+            daily = forecast(sales, shop, max(sales) + timedelta(days=1))
+        except NotEnoughHistory:
+            skipped.append(product.name)
+            continue
+        suggestions.append(suggest(product.id, product.name, product.on_hand, daily))
+    suggestions.sort(key=lambda s: (s.days_left, -s.order))
+    return ReorderOut(suggestions=suggestions, skipped=skipped)
