@@ -1,5 +1,7 @@
 # StockSense
 
+[![tests](https://github.com/sumitprakash001/stocksense/actions/workflows/tests.yml/badge.svg)](https://github.com/sumitprakash001/stocksense/actions/workflows/tests.yml)
+
 Inventory API that records every stock movement and never lets stock go below zero.
 
 **Status: in progress.** Planned next: a live demo.
