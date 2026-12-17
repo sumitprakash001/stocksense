@@ -29,6 +29,12 @@ python run_sql.py
 ```
 It loads store 1, items 1 to 10. The questions and queries are in `sql/analysis.sql`.
 
+## Use your own sales
+Click **Upload your sales** on the dashboard and choose a CSV file with the columns `date,product,units`.
+- Days with no sales can be left out. They are filled in as 0.
+- A file with mistakes changes nothing, and the message says which lines to fix.
+- The forecast adapts to the history: up to 3 past years, or only the last 8 weeks for a new shop.
+
 ## Forecast
 The forecast takes the same 4 weeks from each of the last 3 years, scales each one to today's sales level
 
@@ -71,9 +77,10 @@ Kaggle file is not shared. `render.yaml` holds the settings for hosting it on Re
 | GET | `/products/{id}/forecast` | Expected sales for the next 4 weeks |
 | GET | `/reorder` | What to order, how much and why |
 | POST | `/ask` | Ask a question in plain English |
+| POST | `/upload` | Load your own sales from a CSV file |
 
 ## Design choices
-- **Movement history is never edited**, so every stock number can be explained.
+- **Movement history is never edited**, so every stock number can be explained. Only "Replace everything" clears it.
 - **The product row is locked during a change** (PostgreSQL), so two buyers cannot take the last item.
 - **The database also refuses negative stock**, in case the code has a bug.
 

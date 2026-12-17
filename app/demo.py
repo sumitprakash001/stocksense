@@ -55,3 +55,13 @@ def fill_demo(db: Session) -> None:
         recent = sum(r["quantity"] for r in rows[-28:]) / 28
         db.execute(insert(Sale), rows)
         record_movement(db, product.id, "inward", round(recent * stock_days))
+
+
+def make_sample_csv() -> str:
+    """A small made-up file, so people can see the format and try the upload."""
+    rng = random.Random(3)
+    lines = ["date,product,units"]
+    for name, average in (("Notebook", 18), ("Blue pen", 45), ("Eraser", 12)):
+        sales = make_sales(average, date.today() - timedelta(days=1), rng)[-500:]
+        lines += [f"{day},{name},{units}" for day, units in sales if units]
+    return "\n".join(lines) + "\n"

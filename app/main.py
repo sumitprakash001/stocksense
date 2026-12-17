@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Body, Depends, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session
 
 from .assistant import AssistantError, answer_question
 from .database import Base, SessionLocal, engine, get_db
-from .demo import DEMO, fill_demo, view_only
+from .demo import DEMO, fill_demo, make_sample_csv, view_only
 from .forecast import NotEnoughHistory, forecast, product_sales, shop_sales
 from .models import Product, StockMovement
 from .reorder import reorder_list
 from .stock import NotEnoughStock, ProductNotFound, record_movement
+from .upload import UploadError, save_upload
 
 
 @asynccontextmanager
@@ -148,6 +149,21 @@ def ask(body: QuestionIn, db: Session = Depends(get_db)):
         return answer_question(db, body.question)
     except AssistantError as error:
         raise HTTPException(error.status, str(error))
+
+
+@app.post("/upload", dependencies=[Depends(view_only)])
+def upload_sales(content: bytes = Body(media_type="text/csv"), replace: bool = False, db: Session = Depends(get_db)):
+    """Load your own sales from a CSV file with the columns date, product, units."""
+    try:
+        return save_upload(db, content, replace)
+    except UploadError as error:
+        raise HTTPException(400, str(error))
+
+
+@app.get("/sample.csv", include_in_schema=False)
+def sample():
+    return Response(make_sample_csv(), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="sample_sales.csv"'})
 
 
 @app.get("/config", include_in_schema=False)
